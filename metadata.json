@@ -1,0 +1,6 @@
+{
+  "name": "SmartStock AI",
+  "description": "AI-Powered Industrial Inventory, Predictive Analytics & Automated Procurement Management System",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
