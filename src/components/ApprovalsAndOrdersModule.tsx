@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Download, PackageCheck, ShieldAlert, X, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { CheckCircle2, Download, PackageCheck, ShieldAlert, XCircle } from 'lucide-react';
 import { apiRequest, downloadProtectedFile } from '../lib/api';
 import type { GoodsReceipt, PurchaseOrder, PurchaseRequest, SupplierQuotation, User } from '../types';
+import { Modal } from './Modal';
 import { StatusIndicator } from './StatusBadge';
 
 interface ApprovalsAndOrdersModuleProps {
@@ -143,19 +144,29 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
     }
   }
 
-  const pendingApprovals = requests.filter((r) => r.status === 'PROPOSAL_PENDING');
-  const highPriorityPending = pendingApprovals.filter((r) => ['HIGH', 'CRITICAL'].includes(r.priority)).length;
-  const totalEstimatedSpend = pendingApprovals.reduce((sum, r) => {
-    const selected = quotations.find((q) => q.purchase_request_id === r.id && q.is_selected === 1);
-    return sum + (selected ? selected.total_price : 0);
-  }, 0);
+  const pendingApprovals = useMemo(
+    () => requests.filter((r) => r.status === 'PROPOSAL_PENDING'),
+    [requests]
+  );
+  const highPriorityPending = useMemo(
+    () => pendingApprovals.filter((r) => ['HIGH', 'CRITICAL'].includes(r.priority)).length,
+    [pendingApprovals]
+  );
+  const totalEstimatedSpend = useMemo(
+    () =>
+      pendingApprovals.reduce((sum, r) => {
+        const selected = quotations.find((q) => q.purchase_request_id === r.id && q.is_selected === 1);
+        return sum + (selected ? selected.total_price : 0);
+      }, 0),
+    [pendingApprovals, quotations]
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Manager Approval Portal & Purchase Orders</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-600 mt-0.5">
             Mandatory Purchase Manager authorization gate before any official Purchase Order or supplier commitment is issued.
           </p>
         </div>
@@ -170,29 +181,29 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
       {/* Portal KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 bg-white border border-slate-200 rounded-md">
-          <div className="text-xs text-slate-500">Pending Proposals</div>
+          <div className="text-xs text-slate-600">Pending Proposals</div>
           <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900 mt-1">{pendingApprovals.length}</div>
         </div>
         <div className="p-4 bg-white border border-slate-200 rounded-md">
-          <div className="text-xs text-slate-500">High-Priority Requests</div>
+          <div className="text-xs text-slate-600">High-Priority Requests</div>
           <div className="text-2xl font-semibold font-mono tabular-nums text-amber-700 mt-1">{highPriorityPending}</div>
         </div>
         <div className="p-4 bg-white border border-slate-200 rounded-md">
-          <div className="text-xs text-slate-500">Pending Approval Spend</div>
+          <div className="text-xs text-slate-600">Pending Approval Spend</div>
           <div className="text-2xl font-semibold font-mono tabular-nums text-slate-900 mt-1">
             ${totalEstimatedSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
         </div>
         <div className="p-4 bg-white border border-slate-200 rounded-md">
-          <div className="text-xs text-slate-500">Authorized Purchase Orders</div>
+          <div className="text-xs text-slate-600">Authorized Purchase Orders</div>
           <div className="text-2xl font-semibold font-mono tabular-nums text-emerald-700 mt-1">{orders.length}</div>
         </div>
       </div>
 
       {banner && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900 flex items-center justify-between">
+        <div role="status" className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900 flex items-center justify-between">
           <span>{banner}</span>
-          <button onClick={() => setBanner(null)} className="text-emerald-700 hover:underline cursor-pointer">
+          <button type="button" onClick={() => setBanner(null)} className="text-emerald-800 hover:underline cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -201,7 +212,7 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
       {error && (
         <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-md text-xs text-red-800 flex items-center justify-between">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="text-red-700 hover:underline cursor-pointer">
+          <button type="button" onClick={() => setError(null)} className="text-red-700 hover:underline cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -211,9 +222,9 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
       <div className="space-y-4">
         <h2 className="text-sm font-semibold text-slate-900">Purchase Proposals Awaiting Manager Decision</h2>
         {loading ? (
-          <div className="p-6 bg-white border border-slate-200 rounded-md text-sm text-slate-500">Loading proposals...</div>
+          <div role="status" className="p-6 bg-white border border-slate-200 rounded-md text-sm text-slate-600">Loading proposals...</div>
         ) : pendingApprovals.length === 0 ? (
-          <div className="p-8 bg-white border border-slate-200 rounded-md text-center text-sm text-slate-500">
+          <div className="p-8 bg-white border border-slate-200 rounded-md text-center text-sm text-slate-600">
             No purchase proposals currently awaiting manager authorization.
           </div>
         ) : (
@@ -288,14 +299,14 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
                     <div className="text-xs font-medium text-slate-700 mb-1.5">Supplier Quotation Comparison</div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs border border-slate-200">
-                        <thead className="bg-slate-50 text-slate-600">
+                        <thead className="bg-slate-50 text-slate-700">
                           <tr>
-                            <th className="py-1.5 px-3">Quote #</th>
-                            <th className="py-1.5 px-3">Supplier</th>
-                            <th className="py-1.5 px-3 text-right">Unit Price</th>
-                            <th className="py-1.5 px-3 text-right">Total</th>
-                            <th className="py-1.5 px-3 text-right">Lead Time</th>
-                            <th className="py-1.5 px-3">Selection</th>
+                            <th scope="col" className="py-1.5 px-3">Quote #</th>
+                            <th scope="col" className="py-1.5 px-3">Supplier</th>
+                            <th scope="col" className="py-1.5 px-3 text-right">Unit Price</th>
+                            <th scope="col" className="py-1.5 px-3 text-right">Total</th>
+                            <th scope="col" className="py-1.5 px-3 text-right">Lead Time</th>
+                            <th scope="col" className="py-1.5 px-3">Selection</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -369,20 +380,20 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
         <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Official Purchase Orders & Delivery Tracking</h2>
-            <p className="text-xs text-slate-500">Every PO carries a verified Purchase Manager signature and timestamp. Physical inventory updates only upon Goods Receipt verification.</p>
+            <p className="text-xs text-slate-600">Every PO carries a verified Purchase Manager signature and timestamp. Physical inventory updates only upon Goods Receipt verification.</p>
           </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th className="py-2.5 px-4 font-medium">PO Number</th>
-                <th className="py-2.5 px-4 font-medium">Material & Qty</th>
-                <th className="py-2.5 px-4 font-medium">Supplier</th>
-                <th className="py-2.5 px-4 font-medium text-right">Grand Total</th>
-                <th className="py-2.5 px-4 font-medium">Approved By</th>
-                <th className="py-2.5 px-4 font-medium">Delivery Status</th>
-                <th className="py-2.5 px-4 font-medium text-right">Actions</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                <th scope="col" className="py-2.5 px-4 font-medium">PO Number</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Material & Qty</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Supplier</th>
+                <th scope="col" className="py-2.5 px-4 font-medium text-right">Grand Total</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Approved By</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Delivery Status</th>
+                <th scope="col" className="py-2.5 px-4 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -393,11 +404,11 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
                   <tr key={po.id} className="hover:bg-slate-50">
                     <td className="py-3 px-4 font-mono font-medium text-slate-900 whitespace-nowrap">
                       <div>{po.po_number}</div>
-                      <div className="text-[11px] text-slate-500">Due {po.expected_delivery_date}</div>
+                      <div className="text-[11px] text-slate-600">Due {po.expected_delivery_date}</div>
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-medium text-slate-900">{po.product_name}</div>
-                      <div className="text-slate-500 font-mono">
+                      <div className="text-slate-600 font-mono">
                         Received {po.received_qty} / {po.ordered_qty} {po.unit}
                       </div>
                     </td>
@@ -407,7 +418,7 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
                     </td>
                     <td className="py-3 px-4 text-slate-600">
                       <div>{po.approved_by_name}</div>
-                      <div className="text-[11px] font-mono text-slate-400">{po.approved_at.slice(0, 10)}</div>
+                      <div className="text-[11px] font-mono text-slate-600">{po.approved_at.slice(0, 10)}</div>
                     </td>
                     <td className="py-3 px-4">
                       <div className="space-y-1">
@@ -477,14 +488,14 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="py-2 px-4 font-medium">Receipt #</th>
-                  <th className="py-2 px-4 font-medium">Material</th>
-                  <th className="py-2 px-4 font-medium">Batch #</th>
-                  <th className="py-2 px-4 font-medium text-right">Verified</th>
-                  <th className="py-2 px-4 font-medium text-right">Damaged</th>
-                  <th className="py-2 px-4 font-medium">Verified By</th>
-                  <th className="py-2 px-4 font-medium">Date</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th scope="col" className="py-2 px-4 font-medium">Receipt #</th>
+                  <th scope="col" className="py-2 px-4 font-medium">Material</th>
+                  <th scope="col" className="py-2 px-4 font-medium">Batch #</th>
+                  <th scope="col" className="py-2 px-4 font-medium text-right">Verified</th>
+                  <th scope="col" className="py-2 px-4 font-medium text-right">Damaged</th>
+                  <th scope="col" className="py-2 px-4 font-medium">Verified By</th>
+                  <th scope="col" className="py-2 px-4 font-medium">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -498,7 +509,7 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono text-red-700">{gr.damaged_qty}</td>
                     <td className="py-2.5 px-4 text-slate-600">{gr.received_by_name}</td>
-                    <td className="py-2.5 px-4 font-mono text-slate-500">{gr.received_at.slice(0, 16)}</td>
+                    <td className="py-2.5 px-4 font-mono text-slate-600">{gr.received_at.slice(0, 16)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -509,137 +520,129 @@ export function ApprovalsAndOrdersModule({ user, onDataChanged }: ApprovalsAndOr
 
       {/* Manager Decision Modal */}
       {decisionModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">
-                {decisionModal.action === 'APPROVED'
-                  ? 'Confirm Purchase Order Authorization'
-                  : decisionModal.action === 'REJECTED'
-                    ? 'Reject Purchase Proposal'
-                    : 'Request Proposal Modification'}
-              </h3>
-              <button onClick={() => setDecisionModal(null)} className="p-1 text-slate-500 cursor-pointer">
-                <X className="w-4 h-4" />
+        <Modal
+          title={
+            decisionModal.action === 'APPROVED'
+              ? 'Confirm Purchase Order Authorization'
+              : decisionModal.action === 'REJECTED'
+                ? 'Reject Purchase Proposal'
+                : 'Request Proposal Modification'
+          }
+          onClose={() => setDecisionModal(null)}
+        >
+          <form onSubmit={submitDecision} className="space-y-3 text-xs">
+            <p className="text-slate-600">
+              Request <strong>{decisionModal.request.request_number}</strong> · {decisionModal.request.product_name} (
+              {decisionModal.request.requested_qty} {decisionModal.request.unit})
+            </p>
+            <div>
+              <label htmlFor="decision-comments" className="block font-medium text-slate-700 mb-1">
+                {decisionModal.action === 'REJECTED' ? 'Mandatory Rejection Reason' : 'Manager Comments'}
+              </label>
+              <textarea
+                id="decision-comments"
+                rows={3}
+                required={decisionModal.action !== 'APPROVED'}
+                value={decisionComment}
+                onChange={(e) => setDecisionComment(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setDecisionModal(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className={`px-4 py-2 text-white rounded-md font-medium cursor-pointer ${
+                  decisionModal.action === 'REJECTED' ? 'bg-red-600' : 'bg-slate-900'
+                }`}
+              >
+                Confirm Decision
               </button>
             </div>
-            <form onSubmit={submitDecision} className="space-y-3 text-xs">
-              <p className="text-slate-600">
-                Request <strong>{decisionModal.request.request_number}</strong> · {decisionModal.request.product_name} (
-                {decisionModal.request.requested_qty} {decisionModal.request.unit})
-              </p>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  {decisionModal.action === 'REJECTED' ? 'Mandatory Rejection Reason' : 'Manager Comments'}
-                </label>
-                <textarea
-                  rows={3}
-                  required={decisionModal.action !== 'APPROVED'}
-                  value={decisionComment}
-                  onChange={(e) => setDecisionComment(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setDecisionModal(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className={`px-4 py-2 text-white rounded-md font-medium cursor-pointer ${
-                    decisionModal.action === 'REJECTED' ? 'bg-red-600' : 'bg-slate-900'
-                  }`}
-                >
-                  Confirm Decision
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {/* Goods Receipt Modal */}
       {receivePo && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+        <Modal
+          title="Verify & Receive Delivery"
+          subtitle={`${receivePo.po_number} · Remaining: ${receivePo.ordered_qty - receivePo.received_qty} ${receivePo.unit}`}
+          onClose={() => setReceivePo(null)}
+        >
+          <form onSubmit={handleReceiveGoods} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Verify & Receive Delivery</h3>
-                <p className="text-xs text-slate-500">
-                  {receivePo.po_number} · Remaining: {receivePo.ordered_qty - receivePo.received_qty} {receivePo.unit}
-                </p>
-              </div>
-              <button onClick={() => setReceivePo(null)} className="p-1 text-slate-500 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleReceiveGoods} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Verified Good Qty ({receivePo.unit})</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    required
-                    value={verifiedQty}
-                    onChange={(e) => setVerifiedQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Damaged on Arrival</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    required
-                    value={damagedQty}
-                    onChange={(e) => setDamagedQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Batch Number</label>
-                  <input
-                    value={batchNumber}
-                    onChange={(e) => setBatchNumber(e.target.value)}
-                    placeholder="Auto-generated if blank"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Expiry Date (if applicable)</label>
-                  <input
-                    type="date"
-                    value={expiryDate}
-                    onChange={(e) => setExpiryDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Inspection Notes</label>
+                <label htmlFor="grn-verified" className="block font-medium text-slate-700 mb-1">Verified Good Qty ({receivePo.unit})</label>
                 <input
-                  value={receiptNotes}
-                  onChange={(e) => setReceiptNotes(e.target.value)}
-                  placeholder="Quality check passed, stored in bay..."
+                  id="grn-verified"
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  value={verifiedQty}
+                  onChange={(e) => setVerifiedQty(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                />
+              </div>
+              <div>
+                <label htmlFor="grn-damaged" className="block font-medium text-slate-700 mb-1">Damaged on Arrival</label>
+                <input
+                  id="grn-damaged"
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  value={damagedQty}
+                  onChange={(e) => setDamagedQty(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="grn-batch" className="block font-medium text-slate-700 mb-1">Batch Number</label>
+                <input
+                  id="grn-batch"
+                  value={batchNumber}
+                  onChange={(e) => setBatchNumber(e.target.value)}
+                  placeholder="Auto-generated if blank"
                   className="w-full px-3 py-2 border border-slate-300 rounded-md"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setReceivePo(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
-                  Confirm Receipt & Update Stock
-                </button>
+              <div>
+                <label htmlFor="grn-expiry" className="block font-medium text-slate-700 mb-1">Expiry Date (if applicable)</label>
+                <input
+                  id="grn-expiry"
+                  type="date"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                />
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div>
+              <label htmlFor="grn-notes" className="block font-medium text-slate-700 mb-1">Inspection Notes</label>
+              <input
+                id="grn-notes"
+                value={receiptNotes}
+                onChange={(e) => setReceiptNotes(e.target.value)}
+                placeholder="Quality check passed, stored in bay..."
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setReceivePo(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
+                Confirm Receipt & Update Stock
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

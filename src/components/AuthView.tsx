@@ -96,7 +96,7 @@ export function AuthView({ initialized, onAuthenticated }: AuthViewProps) {
             </div>
           </div>
 
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-slate-300">
             Campus & Industries: Building Smarter Ecosystems
           </div>
         </div>
@@ -135,6 +135,7 @@ export function AuthView({ initialized, onAuthenticated }: AuthViewProps) {
                 <input
                   id="fullName"
                   type="text"
+                  autoComplete="name"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -151,6 +152,7 @@ export function AuthView({ initialized, onAuthenticated }: AuthViewProps) {
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -167,6 +169,7 @@ export function AuthView({ initialized, onAuthenticated }: AuthViewProps) {
                 <input
                   id="password"
                   type="password"
+                  autoComplete={mode === 'bootstrap' ? 'new-password' : 'current-password'}
                   required
                   minLength={mode === 'bootstrap' ? 8 : 1}
                   value={password}
@@ -174,7 +177,7 @@ export function AuthView({ initialized, onAuthenticated }: AuthViewProps) {
                   className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 pr-10"
                   placeholder={mode === 'bootstrap' ? 'Choose a workspace password' : 'Enter your password'}
                 />
-                <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-3" aria-hidden="true" />
+                <Lock className="w-4 h-4 text-slate-500 absolute right-3 top-3" aria-hidden="true" />
               </div>
             </div>
 
@@ -224,9 +227,9 @@ export function AuthView({ initialized, onAuthenticated }: AuthViewProps) {
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold">{item.role}</span>
-                      <span className="font-mono text-slate-500">{item.email}</span>
+                      <span className="font-mono text-slate-600">{item.email}</span>
                     </div>
-                    <div className="text-slate-500 mt-0.5">{item.desc}</div>
+                    <div className="text-slate-600 mt-0.5">{item.desc}</div>
                   </button>
                 ))}
               </div>
@@ -244,7 +247,7 @@ export function AuthView({ initialized, onAuthenticated }: AuthViewProps) {
           )}
 
           {!initialized && (
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-slate-600">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
               <span>Passwords are salted and hashed server-side using scrypt.</span>
             </div>

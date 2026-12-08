@@ -1,5 +1,6 @@
 import { db, runInTransaction } from '../db.ts';
 import { logAudit } from '../auth.ts';
+import { escapeHtml } from '../validation.ts';
 import { sendSupplierEmail } from './email.ts';
 
 export type StockStatus = 'OUT_OF_STOCK' | 'LOW_STOCK' | 'SUFFICIENT_STOCK';
@@ -81,6 +82,22 @@ export function calculateRecommendedQty(product: ProductRow): {
   };
 }
 
+export function getConfirmedIncomingMap(): Map<number, number> {
+  const rows = db.prepare(`
+    SELECT poi.product_id, COALESCE(SUM(MAX(0, poi.ordered_qty - poi.received_qty)), 0) AS incoming
+    FROM purchase_order_items poi
+    JOIN purchase_orders po ON po.id = poi.purchase_order_id
+    WHERE po.delivery_status NOT IN ('FULLY_RECEIVED', 'CANCELLED')
+    GROUP BY poi.product_id
+  `).all() as Array<{ product_id: number; incoming: number }>;
+
+  const map = new Map<number, number>();
+  for (const r of rows) {
+    map.set(r.product_id, Number(r.incoming || 0));
+  }
+  return map;
+}
+
 export function getActivePurchaseRequest(productId: number): { id: number; request_number: string; status: string } | undefined {
   const placeholders = ACTIVE_PR_STATUSES.map(() => '?').join(', ');
   return db.prepare(`
@@ -90,6 +107,24 @@ export function getActivePurchaseRequest(productId: number): { id: number; reque
     ORDER BY id DESC
     LIMIT 1
   `).get(productId, ...ACTIVE_PR_STATUSES) as { id: number; request_number: string; status: string } | undefined;
+}
+
+export function getActivePurchaseRequestMap(): Map<number, { id: number; request_number: string; status: string }> {
+  const placeholders = ACTIVE_PR_STATUSES.map(() => '?').join(', ');
+  const rows = db.prepare(`
+    SELECT id, product_id, request_number, status
+    FROM purchase_requests
+    WHERE status IN (${placeholders})
+    ORDER BY id DESC
+  `).all(...ACTIVE_PR_STATUSES) as Array<{ id: number; product_id: number; request_number: string; status: string }>;
+
+  const map = new Map<number, { id: number; request_number: string; status: string }>();
+  for (const r of rows) {
+    if (!map.has(r.product_id)) {
+      map.set(r.product_id, { id: r.id, request_number: r.request_number, status: r.status });
+    }
+  }
+  return map;
 }
 
 export function evaluateStockMonitoringForProduct(
@@ -445,16 +480,16 @@ export async function dispatchRfqEmailAndRecord(params: {
       `Please reply with unit pricing, taxes, validity, and confirmed lead time.`,
       `Contact: ${companyEmail} | ${companyPhone}`,
     ].join('\n'),
-    html: `<p>Dear ${supplier.contact_person || supplier.company_name},</p>
-      <p><strong>${companyName}</strong> invites a formal quotation:</p>
+    html: `<p>Dear ${escapeHtml(supplier.contact_person || supplier.company_name)},</p>
+      <p><strong>${escapeHtml(companyName)}</strong> invites a formal quotation:</p>
       <ul>
-        <li><strong>RFQ Reference:</strong> ${rfqNumber} (Request ${pr.request_number})</li>
-        <li><strong>Material:</strong> ${pr.product_name} (${pr.sku})</li>
-        <li><strong>Specification:</strong> ${pr.description}</li>
-        <li><strong>Required Quantity:</strong> ${pr.requested_qty} ${pr.unit}</li>
-        <li><strong>Requested Delivery Date:</strong> ${deliveryDate}</li>
+        <li><strong>RFQ Reference:</strong> ${escapeHtml(rfqNumber)} (Request ${escapeHtml(pr.request_number)})</li>
+        <li><strong>Material:</strong> ${escapeHtml(pr.product_name)} (${escapeHtml(pr.sku)})</li>
+        <li><strong>Specification:</strong> ${escapeHtml(pr.description)}</li>
+        <li><strong>Required Quantity:</strong> ${escapeHtml(pr.requested_qty)} ${escapeHtml(pr.unit)}</li>
+        <li><strong>Requested Delivery Date:</strong> ${escapeHtml(deliveryDate)}</li>
       </ul>
-      <p>Contact: ${companyEmail} · ${companyPhone}</p>`,
+      <p>Contact: ${escapeHtml(companyEmail)} · ${escapeHtml(companyPhone)}</p>`,
   });
 
   runInTransaction(() => {

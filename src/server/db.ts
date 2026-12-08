@@ -13,6 +13,8 @@ export const db = new DatabaseSync(dbPath);
 
 db.exec('PRAGMA foreign_keys = ON;');
 db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA synchronous = NORMAL;');
+db.exec('PRAGMA temp_store = MEMORY;');
 db.exec('PRAGMA busy_timeout = 5000;');
 
 export function runInTransaction<T>(fn: () => T): T {
@@ -335,5 +337,10 @@ export function initializeSchema(): void {
     CREATE INDEX IF NOT EXISTS idx_po_supplier ON purchase_orders(supplier_id);
     CREATE INDEX IF NOT EXISTS idx_notifications_role_read ON notifications(target_role, is_read);
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_batches_status_expiry ON inventory_batches(status, expiry_date, remaining_quantity);
+    CREATE INDEX IF NOT EXISTS idx_po_delivery_status ON purchase_orders(delivery_status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_poi_product ON purchase_order_items(product_id, purchase_order_id);
+    CREATE INDEX IF NOT EXISTS idx_wastage_product_type ON wastage_records(product_id, wastage_type);
+    CREATE INDEX IF NOT EXISTS idx_users_email_active ON users(email, is_active);
   `);
 }

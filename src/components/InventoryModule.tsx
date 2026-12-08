@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Eye, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ArrowDownLeft, ArrowUpRight, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Category, InventoryItem, StockTransaction, Supplier, User } from '../types';
+import { Modal } from './Modal';
 import { StatusIndicator } from './StatusBadge';
 
 interface InventoryModuleProps {
@@ -93,20 +94,31 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
     void loadAll();
   }, []);
 
-  const filtered = items.filter((it) => {
-    if (categoryFilter !== 'ALL' && String(it.category_id) !== categoryFilter) return false;
-    if (statusFilter !== 'ALL' && it.stock_status !== statusFilter) return false;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      if (!it.name.toLowerCase().includes(q) && !it.sku.toLowerCase().includes(q) && !it.category_name.toLowerCase().includes(q)) {
-        return false;
-      }
-    }
-    return true;
-  });
+  const filtered = useMemo(
+    () =>
+      items.filter((it) => {
+        if (categoryFilter !== 'ALL' && String(it.category_id) !== categoryFilter) return false;
+        if (statusFilter !== 'ALL' && it.stock_status !== statusFilter) return false;
+        if (search.trim()) {
+          const q = search.trim().toLowerCase();
+          if (
+            !it.name.toLowerCase().includes(q) &&
+            !it.sku.toLowerCase().includes(q) &&
+            !it.category_name.toLowerCase().includes(q)
+          ) {
+            return false;
+          }
+        }
+        return true;
+      }),
+    [items, categoryFilter, statusFilter, search]
+  );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const paginated = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page]
+  );
 
   function openAddModal() {
     setEditingItem(null);
@@ -259,7 +271,7 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Inventory & Stock Movements</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-600 mt-0.5">
             Track raw materials, reorder thresholds, FEFO batches, and real-time stock-in / stock-out transactions.
           </p>
         </div>
@@ -300,9 +312,9 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
       </div>
 
       {banner && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900 flex items-center justify-between">
+        <div role="status" className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900 flex items-center justify-between">
           <span>{banner}</span>
-          <button onClick={() => setBanner(null)} className="text-emerald-700 hover:underline cursor-pointer">
+          <button type="button" onClick={() => setBanner(null)} className="text-emerald-800 hover:underline cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -311,7 +323,7 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
       {error && (
         <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-md text-xs text-red-800 flex items-center justify-between">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="text-red-700 hover:underline cursor-pointer">
+          <button type="button" onClick={() => setError(null)} className="text-red-700 hover:underline cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -322,8 +334,12 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
           {/* Filters Toolbar */}
           <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[240px] max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
+              <label htmlFor="inventory-search" className="sr-only">
+                Search inventory materials by SKU, name, or category
+              </label>
+              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" aria-hidden="true" />
               <input
+                id="inventory-search"
                 type="text"
                 value={search}
                 onChange={(e) => {
@@ -372,25 +388,25 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
 
           {/* Inventory Table */}
           {loading ? (
-            <div className="p-8 text-center text-sm text-slate-500">Loading inventory records...</div>
+            <div role="status" className="p-8 text-center text-sm text-slate-600">Loading inventory records...</div>
           ) : paginated.length === 0 ? (
-            <div className="p-10 text-center text-sm text-slate-500">
+            <div className="p-10 text-center text-sm text-slate-600">
               No materials match your search and filter criteria.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                    <th className="py-2.5 px-4 font-medium">SKU</th>
-                    <th className="py-2.5 px-4 font-medium">Material</th>
-                    <th className="py-2.5 px-4 font-medium text-right">On Hand</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Reorder Pt</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Incoming</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Unit Cost</th>
-                    <th className="py-2.5 px-4 font-medium">Status</th>
-                    <th className="py-2.5 px-4 font-medium">Preferred Supplier</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Actions</th>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                    <th scope="col" className="py-2.5 px-4 font-medium">SKU</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium">Material</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium text-right">On Hand</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium text-right">Reorder Pt</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium text-right">Incoming</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium text-right">Unit Cost</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium">Status</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium">Preferred Supplier</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -399,7 +415,7 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
                       <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">{item.sku}</td>
                       <td className="py-3 px-4">
                         <div className="font-medium text-slate-900">{item.name}</div>
-                        <div className="text-slate-500 mt-0.5">
+                        <div className="text-slate-600 mt-0.5">
                           {item.category_name} · Lead {item.lead_time_days}d · Avg {item.avg_daily_consumption}/{item.unit}/d
                         </div>
                       </td>
@@ -418,7 +434,7 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
                       <td className="py-3 px-4 whitespace-nowrap">
                         <StatusIndicator status={item.stock_status} />
                         {item.active_pr && (
-                          <div className="text-[11px] text-slate-500 mt-0.5 font-mono">{item.active_pr.request_number}</div>
+                          <div className="text-[11px] text-slate-600 mt-0.5 font-mono">{item.active_pr.request_number}</div>
                         )}
                       </td>
                       <td className="py-3 px-4 text-slate-700">{item.supplier_name || 'Unassigned'}</td>
@@ -427,10 +443,11 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
                           <button
                             type="button"
                             title="View Details"
+                            aria-label={`View details for ${item.name}`}
                             onClick={() => void openDetail(item.id)}
-                            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded cursor-pointer"
+                            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                           {canRecordMovement && (
                             <button
@@ -455,18 +472,20 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
                               <button
                                 type="button"
                                 title="Edit Material"
+                                aria-label={`Edit ${item.name}`}
                                 onClick={() => openEditModal(item)}
-                                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded cursor-pointer"
+                                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                               >
-                                <Pencil className="w-3.5 h-3.5" />
+                                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
                                 title="Deactivate Material"
+                                aria-label={`Deactivate ${item.name}`}
                                 onClick={() => setConfirmDeactivate(item)}
-                                className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                                className="p-1.5 text-slate-600 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             </>
                           )}
@@ -512,25 +531,25 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
         <div className="bg-white border border-slate-200 rounded-md overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th className="py-2.5 px-4 font-medium">Txn Code</th>
-                <th className="py-2.5 px-4 font-medium">Timestamp</th>
-                <th className="py-2.5 px-4 font-medium">Material</th>
-                <th className="py-2.5 px-4 font-medium">Type</th>
-                <th className="py-2.5 px-4 font-medium text-right">Qty</th>
-                <th className="py-2.5 px-4 font-medium text-right">Prev Stock</th>
-                <th className="py-2.5 px-4 font-medium text-right">Resulting</th>
-                <th className="py-2.5 px-4 font-medium">Reason / Ref</th>
-                <th className="py-2.5 px-4 font-medium">Employee</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                <th scope="col" className="py-2.5 px-4 font-medium">Txn Code</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Timestamp</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Material</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Type</th>
+                <th scope="col" className="py-2.5 px-4 font-medium text-right">Qty</th>
+                <th scope="col" className="py-2.5 px-4 font-medium text-right">Prev Stock</th>
+                <th scope="col" className="py-2.5 px-4 font-medium text-right">Resulting</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Reason / Ref</th>
+                <th scope="col" className="py-2.5 px-4 font-medium">Employee</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {transactions.map((tx) => (
                 <tr key={tx.id} className="hover:bg-slate-50">
                   <td className="py-2.5 px-4 font-mono text-slate-600">{tx.transaction_code}</td>
-                  <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">{tx.created_at.slice(0, 16)}</td>
+                  <td className="py-2.5 px-4 font-mono text-slate-600 whitespace-nowrap">{tx.created_at.slice(0, 16)}</td>
                   <td className="py-2.5 px-4 font-medium text-slate-900">
-                    {tx.product_name} <span className="text-slate-400 font-mono">({tx.sku})</span>
+                    {tx.product_name} <span className="text-slate-600 font-mono">({tx.sku})</span>
                   </td>
                   <td className="py-2.5 px-4 whitespace-nowrap">
                     <span
@@ -539,9 +558,9 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
                       }`}
                     >
                       {tx.transaction_type === 'STOCK_IN' ? (
-                        <ArrowDownLeft className="w-3.5 h-3.5" />
+                        <ArrowDownLeft className="w-3.5 h-3.5" aria-hidden="true" />
                       ) : (
-                        <ArrowUpRight className="w-3.5 h-3.5" />
+                        <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
                       {tx.transaction_type === 'STOCK_IN' ? 'Stock In' : 'Stock Out'} · {tx.sub_type.replace(/_/g, ' ')}
                     </span>
@@ -550,7 +569,7 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
                     {tx.transaction_type === 'STOCK_IN' ? '+' : '-'}
                     {tx.quantity} {tx.unit}
                   </td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-500">{tx.previous_stock}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600">{tx.previous_stock}</td>
                   <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-slate-900">{tx.resulting_stock}</td>
                   <td className="py-2.5 px-4 text-slate-600">
                     {tx.reason}
@@ -566,476 +585,475 @@ export function InventoryModule({ user, onDataChanged }: InventoryModuleProps) {
 
       {/* Add / Edit Material Modal */}
       {showItemModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">
-                {editingItem ? `Edit Material (${editingItem.sku})` : 'Add New Inventory Material'}
-              </h3>
-              <button onClick={() => setShowItemModal(false)} className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer">
-                <X className="w-4 h-4" />
+        <Modal
+          title={editingItem ? `Edit Material (${editingItem.sku})` : 'Add New Inventory Material'}
+          onClose={() => setShowItemModal(false)}
+          maxWidthClass="max-w-2xl"
+        >
+          <form onSubmit={handleSaveItem} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label htmlFor="mat-sku" className="block font-medium text-slate-700 mb-1">Material SKU</label>
+              <input
+                id="mat-sku"
+                required
+                disabled={Boolean(editingItem)}
+                value={formSku}
+                onChange={(e) => setFormSku(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md disabled:bg-slate-100"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-name" className="block font-medium text-slate-700 mb-1">Material Name</label>
+              <input
+                id="mat-name"
+                required
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-category" className="block font-medium text-slate-700 mb-1">Category</label>
+              <select
+                id="mat-category"
+                value={formCategory}
+                onChange={(e) => setFormCategory(Number(e.target.value))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="mat-unit" className="block font-medium text-slate-700 mb-1">Unit of Measurement</label>
+              <input
+                id="mat-unit"
+                required
+                value={formUnit}
+                onChange={(e) => setFormUnit(e.target.value)}
+                placeholder="kg, liters, sheets, units"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            {!editingItem && (
+              <div>
+                <label htmlFor="mat-qty" className="block font-medium text-slate-700 mb-1">Initial Quantity</label>
+                <input
+                  id="mat-qty"
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  value={formQty}
+                  onChange={(e) => setFormQty(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                />
+              </div>
+            )}
+            <div>
+              <label htmlFor="mat-cost" className="block font-medium text-slate-700 mb-1">Unit Purchase Cost ($)</label>
+              <input
+                id="mat-cost"
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={formCost}
+                onChange={(e) => setFormCost(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-min" className="block font-medium text-slate-700 mb-1">Minimum Stock Level</label>
+              <input
+                id="mat-min"
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={formMin}
+                onChange={(e) => setFormMin(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-target" className="block font-medium text-slate-700 mb-1">Target Stock Level</label>
+              <input
+                id="mat-target"
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={formTarget}
+                onChange={(e) => setFormTarget(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-safety" className="block font-medium text-slate-700 mb-1">Safety Stock</label>
+              <input
+                id="mat-safety"
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={formSafety}
+                onChange={(e) => setFormSafety(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-daily" className="block font-medium text-slate-700 mb-1">Avg Daily Consumption</label>
+              <input
+                id="mat-daily"
+                type="number"
+                min="0"
+                step="any"
+                required
+                value={formDaily}
+                onChange={(e) => setFormDaily(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-lead" className="block font-medium text-slate-700 mb-1">Supplier Lead Time (Days)</label>
+              <input
+                id="mat-lead"
+                type="number"
+                min="1"
+                required
+                value={formLead}
+                onChange={(e) => setFormLead(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="mat-supplier" className="block font-medium text-slate-700 mb-1">Preferred Supplier</label>
+              <select
+                id="mat-supplier"
+                value={formSupplier}
+                onChange={(e) => setFormSupplier(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+              >
+                <option value="">Select Supplier</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.company_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="mat-desc" className="block font-medium text-slate-700 mb-1">Specification / Description</label>
+              <textarea
+                id="mat-desc"
+                rows={2}
+                value={formDesc}
+                onChange={(e) => setFormDesc(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div className="sm:col-span-2 flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <label htmlFor="mat-perishable" className="flex items-center gap-2 cursor-pointer">
+                <input
+                  id="mat-perishable"
+                  type="checkbox"
+                  checked={formPerishable}
+                  onChange={(e) => setFormPerishable(e.target.checked)}
+                />
+                <span className="font-medium text-slate-700">Track batch expiry dates (FEFO)</span>
+              </label>
+              <div className="text-slate-700">
+                Calculated Reorder Point:{' '}
+                <strong className="font-mono text-slate-900">
+                  {previewRop} {formUnit}
+                </strong>
+              </div>
+            </div>
+            <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowItemModal(false)}
+                className="px-4 py-2 border border-slate-300 rounded-md text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
+                {editingItem ? 'Save Changes' : 'Create Material'}
               </button>
             </div>
-            <form onSubmit={handleSaveItem} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Material SKU</label>
-                <input
-                  required
-                  disabled={Boolean(editingItem)}
-                  value={formSku}
-                  onChange={(e) => setFormSku(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md disabled:bg-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Material Name</label>
-                <input
-                  required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Category</label>
-                <select
-                  value={formCategory}
-                  onChange={(e) => setFormCategory(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Unit of Measurement</label>
-                <input
-                  required
-                  value={formUnit}
-                  onChange={(e) => setFormUnit(e.target.value)}
-                  placeholder="kg, liters, sheets, units"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
-              </div>
-              {!editingItem && (
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Initial Quantity</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    required
-                    value={formQty}
-                    onChange={(e) => setFormQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-              )}
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Unit Purchase Cost ($)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  value={formCost}
-                  onChange={(e) => setFormCost(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Minimum Stock Level</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={formMin}
-                  onChange={(e) => setFormMin(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Target Stock Level</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={formTarget}
-                  onChange={(e) => setFormTarget(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Safety Stock</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={formSafety}
-                  onChange={(e) => setFormSafety(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Avg Daily Consumption</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={formDaily}
-                  onChange={(e) => setFormDaily(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Supplier Lead Time (Days)</label>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={formLead}
-                  onChange={(e) => setFormLead(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Preferred Supplier</label>
-                <select
-                  value={formSupplier}
-                  onChange={(e) => setFormSupplier(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
-                >
-                  <option value="">Select Supplier</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={String(s.id)}>
-                      {s.company_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block font-medium text-slate-700 mb-1">Specification / Description</label>
-                <textarea
-                  rows={2}
-                  value={formDesc}
-                  onChange={(e) => setFormDesc(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
-              </div>
-              <div className="sm:col-span-2 flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-md">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formPerishable}
-                    onChange={(e) => setFormPerishable(e.target.checked)}
-                  />
-                  <span className="font-medium text-slate-700">Track batch expiry dates (FEFO)</span>
-                </label>
-                <div className="text-slate-600">
-                  Calculated Reorder Point:{' '}
-                  <strong className="font-mono text-slate-900">
-                    {previewRop} {formUnit}
-                  </strong>
-                </div>
-              </div>
-              <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowItemModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-md text-slate-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
-                  {editingItem ? 'Save Changes' : 'Create Material'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {/* Stock Movement Modal */}
       {showMoveModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">Record Stock Movement</h3>
-                <p className="text-xs text-slate-500">
-                  {showMoveModal.name} · Current: {showMoveModal.current_quantity} {showMoveModal.unit}
-                </p>
-              </div>
-              <button onClick={() => setShowMoveModal(null)} className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer">
-                <X className="w-4 h-4" />
+        <Modal
+          title="Record Stock Movement"
+          subtitle={`${showMoveModal.name} · Current: ${showMoveModal.current_quantity} ${showMoveModal.unit}`}
+          onClose={() => setShowMoveModal(null)}
+        >
+          <form onSubmit={handleRecordMovement} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Stock movement direction">
+              <button
+                type="button"
+                aria-pressed={moveType === 'STOCK_IN'}
+                onClick={() => {
+                  setMoveType('STOCK_IN');
+                  setMoveSubType('PURCHASE_RECEIPT');
+                }}
+                className={`py-2 px-3 rounded-md border font-medium cursor-pointer ${
+                  moveType === 'STOCK_IN'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-slate-200 text-slate-700'
+                }`}
+              >
+                Stock In (+)
+              </button>
+              <button
+                type="button"
+                aria-pressed={moveType === 'STOCK_OUT'}
+                onClick={() => {
+                  setMoveType('STOCK_OUT');
+                  setMoveSubType('MANUFACTURING_CONSUMPTION');
+                }}
+                className={`py-2 px-3 rounded-md border font-medium cursor-pointer ${
+                  moveType === 'STOCK_OUT'
+                    ? 'border-blue-600 bg-blue-50 text-blue-800'
+                    : 'border-slate-200 text-slate-700'
+                }`}
+              >
+                Stock Out (-)
               </button>
             </div>
-            <form onSubmit={handleRecordMovement} className="space-y-3 text-xs">
+
+            <div>
+              <label htmlFor="move-subtype" className="block font-medium text-slate-700 mb-1">Transaction Reason Category</label>
+              <select
+                id="move-subtype"
+                value={moveSubType}
+                onChange={(e) => setMoveSubType(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+              >
+                {moveType === 'STOCK_IN' ? (
+                  <>
+                    <option value="PURCHASE_RECEIPT">Purchased Materials Received</option>
+                    <option value="RETURN">Returned Materials</option>
+                    <option value="ADJUSTMENT">Inventory Positive Adjustment</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="MANUFACTURING_CONSUMPTION">Consumed in Manufacturing</option>
+                    <option value="TRANSFER">Materials Transferred</option>
+                    <option value="DAMAGED">Damaged Materials</option>
+                    <option value="DISCARDED">Discarded / Expired Materials</option>
+                  </>
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="move-qty" className="block font-medium text-slate-700 mb-1">Quantity ({showMoveModal.unit})</label>
+              <input
+                id="move-qty"
+                type="number"
+                min="0.01"
+                step="any"
+                required
+                value={moveQty}
+                onChange={(e) => setMoveQty(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+
+            {moveType === 'STOCK_IN' && (
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoveType('STOCK_IN');
-                    setMoveSubType('PURCHASE_RECEIPT');
-                  }}
-                  className={`py-2 px-3 rounded-md border font-medium cursor-pointer ${
-                    moveType === 'STOCK_IN'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                      : 'border-slate-200 text-slate-600'
-                  }`}
-                >
-                  Stock In (+)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoveType('STOCK_OUT');
-                    setMoveSubType('MANUFACTURING_CONSUMPTION');
-                  }}
-                  className={`py-2 px-3 rounded-md border font-medium cursor-pointer ${
-                    moveType === 'STOCK_OUT'
-                      ? 'border-blue-600 bg-blue-50 text-blue-800'
-                      : 'border-slate-200 text-slate-600'
-                  }`}
-                >
-                  Stock Out (-)
-                </button>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Transaction Reason Category</label>
-                <select
-                  value={moveSubType}
-                  onChange={(e) => setMoveSubType(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
-                >
-                  {moveType === 'STOCK_IN' ? (
-                    <>
-                      <option value="PURCHASE_RECEIPT">Purchased Materials Received</option>
-                      <option value="RETURN">Returned Materials</option>
-                      <option value="ADJUSTMENT">Inventory Positive Adjustment</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="MANUFACTURING_CONSUMPTION">Consumed in Manufacturing</option>
-                      <option value="TRANSFER">Materials Transferred</option>
-                      <option value="DAMAGED">Damaged Materials</option>
-                      <option value="DISCARDED">Discarded / Expired Materials</option>
-                    </>
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Quantity ({showMoveModal.unit})</label>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="any"
-                  required
-                  value={moveQty}
-                  onChange={(e) => setMoveQty(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-
-              {moveType === 'STOCK_IN' && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block font-medium text-slate-700 mb-1">Batch # (Optional)</label>
-                    <input
-                      value={moveBatch}
-                      onChange={(e) => setMoveBatch(e.target.value)}
-                      placeholder="Auto-generated"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-medium text-slate-700 mb-1">Expiry Date</label>
-                    <input
-                      type="date"
-                      value={moveExpiry}
-                      onChange={(e) => setMoveExpiry(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                    />
-                  </div>
+                <div>
+                  <label htmlFor="move-batch" className="block font-medium text-slate-700 mb-1">Batch # (Optional)</label>
+                  <input
+                    id="move-batch"
+                    value={moveBatch}
+                    onChange={(e) => setMoveBatch(e.target.value)}
+                    placeholder="Auto-generated"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                  />
                 </div>
-              )}
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Job / Reference ID</label>
-                <input
-                  value={moveRef}
-                  onChange={(e) => setMoveRef(e.target.value)}
-                  placeholder="e.g., JOB-4092 or ADJ-01"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
+                <div>
+                  <label htmlFor="move-expiry" className="block font-medium text-slate-700 mb-1">Expiry Date</label>
+                  <input
+                    id="move-expiry"
+                    type="date"
+                    value={moveExpiry}
+                    onChange={(e) => setMoveExpiry(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                  />
+                </div>
               </div>
+            )}
 
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Description / Reason</label>
-                <input
-                  required
-                  value={moveReason}
-                  onChange={(e) => setMoveReason(e.target.value)}
-                  placeholder="Specify shift, line, or inspection note"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
-              </div>
+            <div>
+              <label htmlFor="move-ref" className="block font-medium text-slate-700 mb-1">Job / Reference ID</label>
+              <input
+                id="move-ref"
+                value={moveRef}
+                onChange={(e) => setMoveRef(e.target.value)}
+                placeholder="e.g., JOB-4092 or ADJ-01"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowMoveModal(null)}
-                  className="px-4 py-2 border border-slate-300 rounded-md text-slate-700 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
-                  Confirm Transaction
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label htmlFor="move-reason" className="block font-medium text-slate-700 mb-1">Description / Reason</label>
+              <input
+                id="move-reason"
+                required
+                value={moveReason}
+                onChange={(e) => setMoveReason(e.target.value)}
+                placeholder="Specify shift, line, or inspection note"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowMoveModal(null)}
+                className="px-4 py-2 border border-slate-300 rounded-md text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
+                Confirm Transaction
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Detail View Modal */}
       {detailData && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
-            <div className="flex items-start justify-between border-b border-slate-200 pb-3">
-              <div>
-                <div className="text-xs font-mono text-slate-500">{detailData.item.sku}</div>
-                <h3 className="text-lg font-semibold text-slate-900">{detailData.item.name}</h3>
-                <p className="text-xs text-slate-600 mt-0.5">{detailData.item.description}</p>
-              </div>
-              <button onClick={() => setDetailData(null)} className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                <div className="text-slate-500">Available Stock</div>
-                <div className="text-base font-semibold font-mono mt-1">
-                  {detailData.item.current_quantity} {detailData.item.unit}
-                </div>
-              </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                <div className="text-slate-500">Reorder Point</div>
-                <div className="text-base font-semibold font-mono mt-1">
-                  {detailData.item.reorder_point} {detailData.item.unit}
-                </div>
-              </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                <div className="text-slate-500">Recommended Order</div>
-                <div className="text-base font-semibold font-mono mt-1">
-                  {detailData.item.recommended_qty} {detailData.item.unit}
-                </div>
-              </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                <div className="text-slate-500">Status</div>
-                <div className="mt-1.5">
-                  <StatusIndicator status={detailData.item.stock_status} />
-                </div>
+        <Modal
+          title={`${detailData.item.name} (${detailData.item.sku})`}
+          subtitle={detailData.item.description}
+          onClose={() => setDetailData(null)}
+          maxWidthClass="max-w-3xl"
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="text-slate-600">Available Stock</div>
+              <div className="text-base font-semibold font-mono mt-1">
+                {detailData.item.current_quantity} {detailData.item.unit}
               </div>
             </div>
-
-            <div>
-              <h4 className="text-xs font-semibold text-slate-900 mb-2">Active Batches (FEFO/FIFO Order)</h4>
-              {detailData.batches.length === 0 ? (
-                <div className="text-xs text-slate-500">No batch records logged yet.</div>
-              ) : (
-                <table className="w-full text-left text-xs border border-slate-200">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="py-2 px-3">Batch #</th>
-                      <th className="py-2 px-3 text-right">Remaining</th>
-                      <th className="py-2 px-3">Received</th>
-                      <th className="py-2 px-3">Expiry</th>
-                      <th className="py-2 px-3">State</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {detailData.batches.map((b) => (
-                      <tr key={String(b.id)}>
-                        <td className="py-2 px-3 font-mono">{String(b.batch_number)}</td>
-                        <td className="py-2 px-3 text-right font-mono">
-                          {String(b.remaining_quantity)} / {String(b.quantity)} {detailData.item.unit}
-                        </td>
-                        <td className="py-2 px-3 font-mono">{String(b.received_date)}</td>
-                        <td className="py-2 px-3 font-mono">{b.expiry_date ? String(b.expiry_date) : 'Non-perishable'}</td>
-                        <td className="py-2 px-3">{String(b.status)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="text-slate-600">Reorder Point</div>
+              <div className="text-base font-semibold font-mono mt-1">
+                {detailData.item.reorder_point} {detailData.item.unit}
+              </div>
             </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="text-slate-600">Recommended Order</div>
+              <div className="text-base font-semibold font-mono mt-1">
+                {detailData.item.recommended_qty} {detailData.item.unit}
+              </div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="text-slate-600">Status</div>
+              <div className="mt-1.5">
+                <StatusIndicator status={detailData.item.stock_status} />
+              </div>
+            </div>
+          </div>
 
-            <div>
-              <h4 className="text-xs font-semibold text-slate-900 mb-2">Recent Item Transactions</h4>
+          <div>
+            <h4 className="text-xs font-semibold text-slate-900 mb-2">Active Batches (FEFO/FIFO Order)</h4>
+            {detailData.batches.length === 0 ? (
+              <div className="text-xs text-slate-600">No batch records logged yet.</div>
+            ) : (
               <table className="w-full text-left text-xs border border-slate-200">
-                <thead className="bg-slate-50 text-slate-600">
+                <thead className="bg-slate-50 text-slate-700">
                   <tr>
-                    <th className="py-2 px-3">Code</th>
-                    <th className="py-2 px-3">Type</th>
-                    <th className="py-2 px-3 text-right">Qty</th>
-                    <th className="py-2 px-3 text-right">Resulting</th>
-                    <th className="py-2 px-3">Reason</th>
+                    <th scope="col" className="py-2 px-3">Batch #</th>
+                    <th scope="col" className="py-2 px-3 text-right">Remaining</th>
+                    <th scope="col" className="py-2 px-3">Received</th>
+                    <th scope="col" className="py-2 px-3">Expiry</th>
+                    <th scope="col" className="py-2 px-3">State</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {detailData.transactions.slice(0, 8).map((t) => (
-                    <tr key={String(t.id)}>
-                      <td className="py-2 px-3 font-mono">{String(t.transaction_code)}</td>
-                      <td className="py-2 px-3">{String(t.transaction_type)}</td>
-                      <td className="py-2 px-3 text-right font-mono">{String(t.quantity)}</td>
-                      <td className="py-2 px-3 text-right font-mono">{String(t.resulting_stock)}</td>
-                      <td className="py-2 px-3 text-slate-600">{String(t.reason)}</td>
+                  {detailData.batches.map((b) => (
+                    <tr key={String(b.id)}>
+                      <td className="py-2 px-3 font-mono">{String(b.batch_number)}</td>
+                      <td className="py-2 px-3 text-right font-mono">
+                        {String(b.remaining_quantity)} / {String(b.quantity)} {detailData.item.unit}
+                      </td>
+                      <td className="py-2 px-3 font-mono">{String(b.received_date)}</td>
+                      <td className="py-2 px-3 font-mono">{b.expiry_date ? String(b.expiry_date) : 'Non-perishable'}</td>
+                      <td className="py-2 px-3">{String(b.status)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            )}
           </div>
-        </div>
+
+          <div>
+            <h4 className="text-xs font-semibold text-slate-900 mb-2">Recent Item Transactions</h4>
+            <table className="w-full text-left text-xs border border-slate-200">
+              <thead className="bg-slate-50 text-slate-700">
+                <tr>
+                  <th scope="col" className="py-2 px-3">Code</th>
+                  <th scope="col" className="py-2 px-3">Type</th>
+                  <th scope="col" className="py-2 px-3 text-right">Qty</th>
+                  <th scope="col" className="py-2 px-3 text-right">Resulting</th>
+                  <th scope="col" className="py-2 px-3">Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {detailData.transactions.slice(0, 8).map((t) => (
+                  <tr key={String(t.id)}>
+                    <td className="py-2 px-3 font-mono">{String(t.transaction_code)}</td>
+                    <td className="py-2 px-3">{String(t.transaction_type)}</td>
+                    <td className="py-2 px-3 text-right font-mono">{String(t.quantity)}</td>
+                    <td className="py-2 px-3 text-right font-mono">{String(t.resulting_stock)}</td>
+                    <td className="py-2 px-3 text-slate-600">{String(t.reason)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Modal>
       )}
 
       {/* Deactivate Confirmation Dialog */}
       {confirmDeactivate && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900">Confirm Material Deactivation</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Are you sure you want to deactivate <strong>{confirmDeactivate.name}</strong> ({confirmDeactivate.sku})? Historical transactions and purchase orders remain preserved for audit compliance.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeactivate(null)}
-                className="px-4 py-2 text-xs border border-slate-300 rounded-md cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDeactivate(confirmDeactivate)}
-                className="px-4 py-2 text-xs font-medium bg-red-600 text-white rounded-md cursor-pointer"
-              >
-                Deactivate Material
-              </button>
-            </div>
+        <Modal
+          title="Confirm Material Deactivation"
+          onClose={() => setConfirmDeactivate(null)}
+        >
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Are you sure you want to deactivate <strong>{confirmDeactivate.name}</strong> ({confirmDeactivate.sku})? Historical transactions and purchase orders remain preserved for audit compliance.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmDeactivate(null)}
+              className="px-4 py-2 text-xs border border-slate-300 rounded-md cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDeactivate(confirmDeactivate)}
+              className="px-4 py-2 text-xs font-medium bg-red-600 text-white rounded-md cursor-pointer"
+            >
+              Deactivate Material
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

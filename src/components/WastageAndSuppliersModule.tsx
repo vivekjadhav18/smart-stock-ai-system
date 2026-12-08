@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Plus, Recycle, Truck, X } from 'lucide-react';
+import { Plus, Recycle, Truck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { InventoryItem, Supplier, User } from '../types';
+import { Modal } from './Modal';
 
 interface WastageModuleProps {
   user: User;
@@ -80,7 +81,7 @@ export function WastageModule({ user, onDataChanged }: WastageModuleProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Material Wastage & FEFO Expiry Control</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-600 mt-0.5">
             Monitor damaged, expired, unused, and discarded stock alongside First-Expired-First-Out (FEFO) batch alerts.
           </p>
         </div>
@@ -90,23 +91,23 @@ export function WastageModule({ user, onDataChanged }: WastageModuleProps) {
             onClick={() => setShowModal(true)}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-md cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Report Wastage</span>
           </button>
         )}
       </div>
 
-      {banner && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900">{banner}</div>}
-      {error && <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800">{error}</div>}
+      {banner && <div role="status" className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900">{banner}</div>}
+      {error && <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800">{error}</div>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {summary.map((s) => (
           <div key={String(s.wastage_type)} className="p-4 bg-white border border-slate-200 rounded-md">
-            <div className="text-xs text-slate-500">{String(s.wastage_type)}</div>
+            <div className="text-xs text-slate-600">{String(s.wastage_type)}</div>
             <div className="text-xl font-semibold font-mono tabular-nums text-slate-900 mt-1">
               ${Number(s.total_cost).toFixed(2)}
             </div>
-            <div className="text-xs text-slate-500 mt-0.5">
+            <div className="text-xs text-slate-600 mt-0.5">
               {String(s.total_qty)} units · {String(s.incidents)} incident(s)
             </div>
           </div>
@@ -117,21 +118,21 @@ export function WastageModule({ user, onDataChanged }: WastageModuleProps) {
         <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">FEFO Batch Expiry Priority Queue</h2>
-            <Recycle className="w-4 h-4 text-amber-700" />
+            <Recycle className="w-4 h-4 text-amber-700" aria-hidden="true" />
           </div>
           {loading ? (
-            <div className="p-6 text-xs text-slate-500">Loading batches...</div>
+            <div role="status" className="p-6 text-xs text-slate-600">Loading batches...</div>
           ) : batches.length === 0 ? (
-            <div className="p-6 text-xs text-slate-500">No perishable batches currently tracked.</div>
+            <div className="p-6 text-xs text-slate-600">No perishable batches currently tracked.</div>
           ) : (
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700">
                 <tr>
-                  <th className="py-2 px-3">Batch #</th>
-                  <th className="py-2 px-3">Material</th>
-                  <th className="py-2 px-3 text-right">Remaining</th>
-                  <th className="py-2 px-3">Expiry</th>
-                  <th className="py-2 px-3 text-right">Days Left</th>
+                  <th scope="col" className="py-2 px-3">Batch #</th>
+                  <th scope="col" className="py-2 px-3">Material</th>
+                  <th scope="col" className="py-2 px-3 text-right">Remaining</th>
+                  <th scope="col" className="py-2 px-3">Expiry</th>
+                  <th scope="col" className="py-2 px-3 text-right">Days Left</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -161,13 +162,13 @@ export function WastageModule({ user, onDataChanged }: WastageModuleProps) {
             <h2 className="text-sm font-semibold text-slate-900">Wastage Incident Ledger</h2>
           </div>
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-700">
               <tr>
-                <th className="py-2 px-3">Material</th>
-                <th className="py-2 px-3">Type</th>
-                <th className="py-2 px-3 text-right">Qty</th>
-                <th className="py-2 px-3 text-right">Cost</th>
-                <th className="py-2 px-3">Reason</th>
+                <th scope="col" className="py-2 px-3">Material</th>
+                <th scope="col" className="py-2 px-3">Type</th>
+                <th scope="col" className="py-2 px-3 text-right">Qty</th>
+                <th scope="col" className="py-2 px-3 text-right">Cost</th>
+                <th scope="col" className="py-2 px-3">Reason</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -179,7 +180,7 @@ export function WastageModule({ user, onDataChanged }: WastageModuleProps) {
                     {String(r.quantity)} {String(r.unit)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono">${Number(r.total_cost).toFixed(2)}</td>
-                  <td className="py-2.5 px-3 text-slate-600">{String(r.reason)}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{String(r.reason)}</td>
                 </tr>
               ))}
             </tbody>
@@ -188,51 +189,43 @@ export function WastageModule({ user, onDataChanged }: WastageModuleProps) {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">Report Material Wastage</h3>
-              <button onClick={() => setShowModal(false)} className="p-1 text-slate-500 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
+        <Modal title="Report Material Wastage" onClose={() => setShowModal(false)}>
+          <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+            <div>
+              <label htmlFor="waste-material" className="block font-medium text-slate-700 mb-1">Material</label>
+              <select id="waste-material" value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white">
+                {products.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name} ({p.current_quantity} {p.unit} available)
+                  </option>
+                ))}
+              </select>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Material</label>
-                <select value={productId} onChange={(e) => setProductId(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white">
-                  {products.map((p) => (
-                    <option key={p.id} value={String(p.id)}>
-                      {p.name} ({p.current_quantity} {p.unit} available)
-                    </option>
-                  ))}
+                <label htmlFor="waste-type" className="block font-medium text-slate-700 mb-1">Wastage Type</label>
+                <select id="waste-type" value={wasteType} onChange={(e) => setWasteType(e.target.value as typeof wasteType)} className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white">
+                  <option value="DAMAGED">Damaged</option>
+                  <option value="EXPIRED">Expired</option>
+                  <option value="UNUSED">Unused</option>
+                  <option value="DISCARDED">Discarded</option>
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Wastage Type</label>
-                  <select value={wasteType} onChange={(e) => setWasteType(e.target.value as typeof wasteType)} className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white">
-                    <option value="DAMAGED">Damaged</option>
-                    <option value="EXPIRED">Expired</option>
-                    <option value="UNUSED">Unused</option>
-                    <option value="DISCARDED">Discarded</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Quantity</label>
-                  <input type="number" min="0.1" step="any" required value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono" />
-                </div>
-              </div>
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Root Cause / Reason</label>
-                <input required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Describe cause for corrective action" className="w-full px-3 py-2 border border-slate-300 rounded-md" />
+                <label htmlFor="waste-qty" className="block font-medium text-slate-700 mb-1">Quantity</label>
+                <input id="waste-qty" type="number" min="0.1" step="any" required value={qty} onChange={(e) => setQty(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono" />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">Log Wastage & Deduct Stock</button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div>
+              <label htmlFor="waste-reason" className="block font-medium text-slate-700 mb-1">Root Cause / Reason</label>
+              <input id="waste-reason" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Describe cause for corrective action" className="w-full px-3 py-2 border border-slate-300 rounded-md" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">Cancel</button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">Log Wastage & Deduct Stock</button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );
@@ -287,7 +280,7 @@ export function SuppliersModule({ user }: { user: User }) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Supplier Directory & Material Catalog</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Verified vendor registry used by the automated supplier identification engine.</p>
+          <p className="text-sm text-slate-600 mt-0.5">Verified vendor registry used by the automated supplier identification engine.</p>
         </div>
         {canManage && (
           <button
@@ -295,41 +288,41 @@ export function SuppliersModule({ user }: { user: User }) {
             onClick={() => setShowAdd(true)}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-md cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Supplier</span>
           </button>
         )}
       </div>
 
-      {error && <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800">{error}</div>}
+      {error && <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800">{error}</div>}
 
       <div className="bg-white border border-slate-200 rounded-md overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-              <th className="py-2.5 px-4 font-medium">Code</th>
-              <th className="py-2.5 px-4 font-medium">Company & Contact</th>
-              <th className="py-2.5 px-4 font-medium">Email & Phone</th>
-              <th className="py-2.5 px-4 font-medium">Payment Terms</th>
-              <th className="py-2.5 px-4 font-medium text-right">Materials</th>
-              <th className="py-2.5 px-4 font-medium text-right">Rating</th>
-              <th className="py-2.5 px-4 font-medium">Status</th>
+            <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+              <th scope="col" className="py-2.5 px-4 font-medium">Code</th>
+              <th scope="col" className="py-2.5 px-4 font-medium">Company & Contact</th>
+              <th scope="col" className="py-2.5 px-4 font-medium">Email & Phone</th>
+              <th scope="col" className="py-2.5 px-4 font-medium">Payment Terms</th>
+              <th scope="col" className="py-2.5 px-4 font-medium text-right">Materials</th>
+              <th scope="col" className="py-2.5 px-4 font-medium text-right">Rating</th>
+              <th scope="col" className="py-2.5 px-4 font-medium">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {suppliers.map((s) => (
               <tr key={s.id} className="hover:bg-slate-50">
-                <td className="py-3 px-4 font-mono text-slate-600">{s.supplier_code}</td>
+                <td className="py-3 px-4 font-mono text-slate-700">{s.supplier_code}</td>
                 <td className="py-3 px-4">
                   <div className="font-medium text-slate-900 flex items-center gap-1.5">
-                    <Truck className="w-3.5 h-3.5 text-slate-400" />
+                    <Truck className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
                     <span>{s.company_name}</span>
                   </div>
-                  <div className="text-slate-500">{s.contact_person} · {s.address}</div>
+                  <div className="text-slate-600">{s.contact_person} · {s.address}</div>
                 </td>
                 <td className="py-3 px-4">
                   <div className="font-mono text-slate-700">{s.email}</div>
-                  <div className="text-slate-500">{s.phone}</div>
+                  <div className="text-slate-600">{s.phone}</div>
                 </td>
                 <td className="py-3 px-4 text-slate-700">{s.payment_terms}</td>
                 <td className="py-3 px-4 text-right font-mono">{s.supplied_count ?? 0}</td>
@@ -347,19 +340,19 @@ export function SuppliersModule({ user }: { user: User }) {
         </div>
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-              <th className="py-2 px-4 font-medium">SKU</th>
-              <th className="py-2 px-4 font-medium">Material</th>
-              <th className="py-2 px-4 font-medium">Supplier</th>
-              <th className="py-2 px-4 font-medium text-right">Quoted Rate</th>
-              <th className="py-2 px-4 font-medium text-right">Lead Time</th>
-              <th className="py-2 px-4 font-medium">Preferred</th>
+            <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+              <th scope="col" className="py-2 px-4 font-medium">SKU</th>
+              <th scope="col" className="py-2 px-4 font-medium">Material</th>
+              <th scope="col" className="py-2 px-4 font-medium">Supplier</th>
+              <th scope="col" className="py-2 px-4 font-medium text-right">Quoted Rate</th>
+              <th scope="col" className="py-2 px-4 font-medium text-right">Lead Time</th>
+              <th scope="col" className="py-2 px-4 font-medium">Preferred</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {catalog.map((c) => (
               <tr key={String(c.id)}>
-                <td className="py-2 px-4 font-mono text-slate-600">{String(c.sku)}</td>
+                <td className="py-2 px-4 font-mono text-slate-700">{String(c.sku)}</td>
                 <td className="py-2 px-4 font-medium text-slate-900">{String(c.product_name)}</td>
                 <td className="py-2 px-4 text-slate-700">
                   {suppliers.find((s) => s.id === Number(c.supplier_id))?.company_name || `Supplier #${String(c.supplier_id)}`}
@@ -374,48 +367,42 @@ export function SuppliersModule({ user }: { user: User }) {
       </div>
 
       {showAdd && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">Register New Supplier</h3>
-              <button onClick={() => setShowAdd(false)} className="p-1 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+        <Modal title="Register New Supplier" onClose={() => setShowAdd(false)}>
+          <form onSubmit={handleAdd} className="space-y-3 text-xs">
+            <div>
+              <label htmlFor="sup-company" className="block font-medium text-slate-700 mb-1">Company Name</label>
+              <input id="sup-company" required value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
             </div>
-            <form onSubmit={handleAdd} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Company Name</label>
-                <input required value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Contact Person</label>
-                  <input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Payment Terms</label>
-                  <input value={terms} onChange={(e) => setTerms(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Email</label>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Phone</label>
-                  <input required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
-                </div>
+                <label htmlFor="sup-contact" className="block font-medium text-slate-700 mb-1">Contact Person</label>
+                <input id="sup-contact" value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
               </div>
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Address</label>
-                <input required value={address} onChange={(e) => setAddress(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
+                <label htmlFor="sup-terms" className="block font-medium text-slate-700 mb-1">Payment Terms</label>
+                <input id="sup-terms" value={terms} onChange={(e) => setTerms(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowAdd(false)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">Save Supplier</button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="sup-email" className="block font-medium text-slate-700 mb-1">Email</label>
+                <input id="sup-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
               </div>
-            </form>
-          </div>
-        </div>
+              <div>
+                <label htmlFor="sup-phone" className="block font-medium text-slate-700 mb-1">Phone</label>
+                <input id="sup-phone" required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="sup-address" className="block font-medium text-slate-700 mb-1">Address</label>
+              <input id="sup-address" required value={address} onChange={(e) => setAddress(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-md" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowAdd(false)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">Cancel</button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">Save Supplier</button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

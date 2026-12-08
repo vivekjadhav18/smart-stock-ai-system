@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -45,9 +45,26 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
     void loadDashboard();
   }, []);
 
+  const kpiCards = useMemo(() => {
+    if (!data) return [];
+    const { kpis } = data;
+    return [
+      { label: 'Total Inventory Items', value: kpis.totalItems.toLocaleString(), sub: 'Active SKUs', action: () => onNavigate('inventory') },
+      { label: 'Total Inventory Value', value: `$${kpis.totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, sub: 'On-hand valuation', action: () => onNavigate('inventory') },
+      { label: 'Available Stock Units', value: kpis.availableUnits.toLocaleString(), sub: 'Across all warehouses', action: () => onNavigate('inventory') },
+      { label: 'Low-Stock Materials', value: String(kpis.lowStockCount), sub: 'At or below reorder point', highlight: kpis.lowStockCount > 0 ? 'text-amber-700' : 'text-slate-900', action: () => onNavigate('inventory') },
+      { label: 'Out-of-Stock Materials', value: String(kpis.outOfStockCount), sub: 'Zero quantity remaining', highlight: kpis.outOfStockCount > 0 ? 'text-red-700' : 'text-slate-900', action: () => onNavigate('procurement') },
+      { label: 'Pending Purchase Requests', value: String(kpis.pendingRequests), sub: 'In RFQ / quotation cycle', action: () => onNavigate('procurement') },
+      { label: 'Pending Manager Approvals', value: String(kpis.pendingApprovals), sub: 'Awaiting authorization', highlight: kpis.pendingApprovals > 0 ? 'text-blue-700' : 'text-slate-900', action: () => onNavigate('approvals') },
+      { label: 'Approved Purchase Orders', value: String(kpis.approvedPOs), sub: 'Authorized commitments', action: () => onNavigate('approvals') },
+      { label: 'Incoming Deliveries', value: String(kpis.incomingDeliveries), sub: 'Open PO shipments', action: () => onNavigate('approvals') },
+      { label: 'Material Wastage', value: `$${kpis.totalWastageCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, sub: `${kpis.totalWastageQty} units logged`, action: () => onNavigate('wastage') },
+    ];
+  }, [data, onNavigate]);
+
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div role="status" aria-label="Loading dashboard metrics" className="space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {Array.from({ length: 10 }).map((_, idx) => (
             <div key={idx} className="h-24 bg-white border border-slate-200 rounded-md animate-pulse" />
@@ -63,9 +80,10 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
 
   if (error || !data) {
     return (
-      <div className="p-6 bg-white border border-red-200 rounded-md text-sm text-red-700 flex items-center justify-between">
+      <div role="alert" className="p-6 bg-white border border-red-200 rounded-md text-sm text-red-700 flex items-center justify-between">
         <span>{error || 'Unable to load dashboard.'}</span>
         <button
+          type="button"
           onClick={() => void loadDashboard()}
           className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-md cursor-pointer"
         >
@@ -76,19 +94,6 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
   }
 
   const { kpis, charts } = data;
-
-  const kpiCards = [
-    { label: 'Total Inventory Items', value: kpis.totalItems.toLocaleString(), sub: 'Active SKUs', action: () => onNavigate('inventory') },
-    { label: 'Total Inventory Value', value: `$${kpis.totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, sub: 'On-hand valuation', action: () => onNavigate('inventory') },
-    { label: 'Available Stock Units', value: kpis.availableUnits.toLocaleString(), sub: 'Across all warehouses', action: () => onNavigate('inventory') },
-    { label: 'Low-Stock Materials', value: String(kpis.lowStockCount), sub: 'At or below reorder point', highlight: kpis.lowStockCount > 0 ? 'text-amber-700' : 'text-slate-900', action: () => onNavigate('inventory') },
-    { label: 'Out-of-Stock Materials', value: String(kpis.outOfStockCount), sub: 'Zero quantity remaining', highlight: kpis.outOfStockCount > 0 ? 'text-red-700' : 'text-slate-900', action: () => onNavigate('procurement') },
-    { label: 'Pending Purchase Requests', value: String(kpis.pendingRequests), sub: 'In RFQ / quotation cycle', action: () => onNavigate('procurement') },
-    { label: 'Pending Manager Approvals', value: String(kpis.pendingApprovals), sub: 'Awaiting authorization', highlight: kpis.pendingApprovals > 0 ? 'text-blue-700' : 'text-slate-900', action: () => onNavigate('approvals') },
-    { label: 'Approved Purchase Orders', value: String(kpis.approvedPOs), sub: 'Authorized commitments', action: () => onNavigate('approvals') },
-    { label: 'Incoming Deliveries', value: String(kpis.incomingDeliveries), sub: 'Open PO shipments', action: () => onNavigate('approvals') },
-    { label: 'Material Wastage', value: `$${kpis.totalWastageCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, sub: `${kpis.totalWastageQty} units logged`, action: () => onNavigate('wastage') },
-  ];
 
   return (
     <div className="space-y-6">
@@ -236,12 +241,12 @@ export function DashboardModule({ onNavigate }: DashboardModuleProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3 font-medium">SKU</th>
-                    <th className="py-2 pr-3 font-medium">Material</th>
-                    <th className="py-2 pr-3 font-medium text-right">Current</th>
-                    <th className="py-2 pr-3 font-medium text-right">Reorder Pt</th>
-                    <th className="py-2 font-medium">Status</th>
+                  <tr className="border-b border-slate-200 text-slate-600">
+                    <th scope="col" className="py-2 pr-3 font-medium">SKU</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Material</th>
+                    <th scope="col" className="py-2 pr-3 font-medium text-right">Current</th>
+                    <th scope="col" className="py-2 pr-3 font-medium text-right">Reorder Pt</th>
+                    <th scope="col" className="py-2 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

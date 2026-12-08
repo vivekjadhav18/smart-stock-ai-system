@@ -63,6 +63,7 @@ export function signAuthToken(userId: number, email: string, role: string): stri
 }
 
 export function verifyAuthToken(token: string): { uid: number; email: string; role: string; exp: number } | null {
+  if (typeof token !== 'string' || token.length > 2048) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
@@ -149,8 +150,8 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
     permissions_json: string;
   } | undefined;
 
-  if (!row || row.is_active !== 1) {
-    res.status(401).json({ error: 'User account is inactive or no longer exists.' });
+  if (!row || row.is_active !== 1 || row.email.toLowerCase() !== String(payload.email || '').toLowerCase()) {
+    res.status(401).json({ error: 'User account is inactive or session is invalid.' });
     return;
   }
 

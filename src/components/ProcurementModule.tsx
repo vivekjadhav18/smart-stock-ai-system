@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, FileText, Mail, Plus, RefreshCw, Send, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { CheckCircle2, FileText, Mail, Plus, RefreshCw, Send } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { InventoryItem, PurchaseRequest, RfqRecord, Supplier, SupplierQuotation, User } from '../types';
+import { Modal } from './Modal';
 import { StatusIndicator } from './StatusBadge';
 
 interface ProcurementModuleProps {
@@ -190,20 +191,33 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
     }
   }
 
-  const pipelineCounts = {
-    detected: requests.filter((r) => r.status === 'DETECTED').length,
-    rfqSent: requests.filter((r) => r.status === 'RFQ_SENT').length,
-    quoted: requests.filter((r) => r.status === 'QUOTED').length,
-    pendingApproval: requests.filter((r) => r.status === 'PROPOSAL_PENDING').length,
-    poIssued: requests.filter((r) => ['PO_ISSUED', 'COMPLETED'].includes(r.status)).length,
-  };
+  const pipelineCounts = useMemo(
+    () => ({
+      detected: requests.filter((r) => r.status === 'DETECTED').length,
+      rfqSent: requests.filter((r) => r.status === 'RFQ_SENT').length,
+      quoted: requests.filter((r) => r.status === 'QUOTED').length,
+      pendingApproval: requests.filter((r) => r.status === 'PROPOSAL_PENDING').length,
+      poIssued: requests.filter((r) => ['PO_ISSUED', 'COMPLETED'].includes(r.status)).length,
+    }),
+    [requests]
+  );
+
+  const quotesByPrId = useMemo(() => {
+    const map = new Map<number, SupplierQuotation[]>();
+    for (const q of quotations) {
+      const list = map.get(q.purchase_request_id) ?? [];
+      list.push(q);
+      map.set(q.purchase_request_id, list);
+    }
+    return map;
+  }, [quotations]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Automated Supplier Procurement & RFQs</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-600 mt-0.5">
             Automatic shortage detection, supplier identification, RFQ dispatch, quotation comparison, and proposal preparation.
           </p>
         </div>
@@ -249,7 +263,7 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
                 : 'SMTP credentials not configured — RFQs and POs operate in honest Pending / Manual Communication state until SMTP environment variables are set.'}
             </span>
           </div>
-          <span className="font-mono text-slate-500">Official POs require Purchase Manager Approval</span>
+          <span className="font-mono text-slate-600">Official POs require Purchase Manager Approval</span>
         </div>
       )}
 
@@ -263,17 +277,17 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
           { step: '05. PO Issued / Done', count: pipelineCounts.poIssued, sub: 'Authorized commitments' },
         ].map((stage) => (
           <div key={stage.step} className="p-3.5 bg-white border border-slate-200 rounded-md">
-            <div className="text-xs font-medium text-slate-500">{stage.step}</div>
+            <div className="text-xs font-medium text-slate-600">{stage.step}</div>
             <div className="text-xl font-semibold font-mono tabular-nums text-slate-900 mt-1">{stage.count}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">{stage.sub}</div>
+            <div className="text-[11px] text-slate-600 mt-0.5">{stage.sub}</div>
           </div>
         ))}
       </div>
 
       {banner && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900 flex items-center justify-between">
+        <div role="status" className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900 flex items-center justify-between">
           <span>{banner}</span>
-          <button onClick={() => setBanner(null)} className="text-emerald-700 hover:underline cursor-pointer">
+          <button type="button" onClick={() => setBanner(null)} className="text-emerald-800 hover:underline cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -282,7 +296,7 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
       {error && (
         <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-md text-xs text-red-800 flex items-center justify-between">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="text-red-700 hover:underline cursor-pointer">
+          <button type="button" onClick={() => setError(null)} className="text-red-700 hover:underline cursor-pointer">
             Dismiss
           </button>
         </div>
@@ -292,28 +306,28 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
       <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Procurement Pipeline & Requests</h2>
-          <span className="text-xs text-slate-500">Plastic Granules (PR-2026-0103) is ready to run end-to-end</span>
+          <span className="text-xs text-slate-600">Plastic Granules (PR-2026-0103) is ready to run end-to-end</span>
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">Loading procurement pipeline...</div>
+          <div role="status" className="p-8 text-center text-sm text-slate-600">Loading procurement pipeline...</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="py-2.5 px-4 font-medium">Request #</th>
-                  <th className="py-2.5 px-4 font-medium">Material</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Stock / ROP</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Order Qty</th>
-                  <th className="py-2.5 px-4 font-medium">Preferred Supplier</th>
-                  <th className="py-2.5 px-4 font-medium">Stage Status</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Workflow Action</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th scope="col" className="py-2.5 px-4 font-medium">Request #</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium">Material</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium text-right">Stock / ROP</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium text-right">Order Qty</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium">Preferred Supplier</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium">Stage Status</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium text-right">Workflow Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {requests.map((pr) => {
-                  const prQuotes = quotations.filter((q) => q.purchase_request_id === pr.id);
+                  const prQuotes = quotesByPrId.get(pr.id) ?? [];
                   const canProceed = canOperateProcurement && !['PO_ISSUED', 'COMPLETED', 'CANCELLED'].includes(pr.status);
                   return (
                     <tr key={pr.id} className="hover:bg-slate-50">
@@ -325,7 +339,7 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
                       </td>
                       <td className="py-3 px-4">
                         <div className="font-medium text-slate-900">{pr.product_name}</div>
-                        <div className="text-slate-500">{pr.sku} · Quotes logged: {prQuotes.length}</div>
+                        <div className="text-slate-600">{pr.sku} · Quotes logged: {prQuotes.length}</div>
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                         <span className={pr.current_quantity <= 0 ? 'text-red-700 font-semibold' : 'text-slate-900'}>
@@ -429,12 +443,12 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="py-2 px-3 font-medium">RFQ #</th>
-                  <th className="py-2 px-3 font-medium">Supplier</th>
-                  <th className="py-2 px-3 font-medium">Material</th>
-                  <th className="py-2 px-3 font-medium">Email Status</th>
-                  <th className="py-2 px-3 font-medium">Response</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th scope="col" className="py-2 px-3 font-medium">RFQ #</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Supplier</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Material</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Email Status</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Response</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -443,7 +457,7 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
                     <td className="py-2.5 px-3 font-mono text-slate-700">{r.rfq_number}</td>
                     <td className="py-2.5 px-3">
                       <div className="font-medium text-slate-900">{r.supplier_name}</div>
-                      <div className="text-slate-500">{r.email_recipient}</div>
+                      <div className="text-slate-600">{r.email_recipient}</div>
                     </td>
                     <td className="py-2.5 px-3">
                       {r.product_name} ({r.required_qty} {r.unit})
@@ -466,12 +480,12 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="py-2 px-3 font-medium">Quote #</th>
-                  <th className="py-2 px-3 font-medium">Supplier</th>
-                  <th className="py-2 px-3 font-medium text-right">Unit Price</th>
-                  <th className="py-2 px-3 font-medium text-right">Total (incl. tax)</th>
-                  <th className="py-2 px-3 font-medium text-right">Lead Time</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th scope="col" className="py-2 px-3 font-medium">Quote #</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Supplier</th>
+                  <th scope="col" className="py-2 px-3 font-medium text-right">Unit Price</th>
+                  <th scope="col" className="py-2 px-3 font-medium text-right">Total (incl. tax)</th>
+                  <th scope="col" className="py-2 px-3 font-medium text-right">Lead Time</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -483,7 +497,7 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="font-medium text-slate-900">{q.supplier_name}</div>
-                      <div className="text-slate-500">{q.product_name}</div>
+                      <div className="text-slate-600">{q.product_name}</div>
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums">${q.unit_price.toFixed(2)}</td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium text-slate-900">
@@ -500,300 +514,287 @@ export function ProcurementModule({ user, onDataChanged, onOpenApprovals }: Proc
 
       {/* Send RFQ Modal */}
       {rfqTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">Dispatch Supplier RFQ</h3>
-              <button onClick={() => setRfqTarget(null)} className="p-1 text-slate-500 cursor-pointer">
-                <X className="w-4 h-4" />
+        <Modal title="Dispatch Supplier RFQ" onClose={() => setRfqTarget(null)}>
+          <form onSubmit={handleSendRfq} className="space-y-3 text-xs">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="font-medium text-slate-900">{rfqTarget.product_name}</div>
+              <div className="text-slate-600 mt-0.5">
+                Ref: {rfqTarget.request_number} · Required: {rfqTarget.requested_qty} {rfqTarget.unit}
+              </div>
+            </div>
+            <div>
+              <label htmlFor="rfq-supplier" className="block font-medium text-slate-700 mb-1">Target Supplier</label>
+              <select
+                id="rfq-supplier"
+                value={rfqSupplierId}
+                onChange={(e) => setRfqSupplierId(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+              >
+                {suppliers.map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.company_name} ({s.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rfq-delivery-date" className="block font-medium text-slate-700 mb-1">Requested Delivery Date</label>
+              <input
+                id="rfq-delivery-date"
+                type="date"
+                required
+                value={rfqDeliveryDate}
+                onChange={(e) => setRfqDeliveryDate(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setRfqTarget(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
+                Generate & Send RFQ
               </button>
             </div>
-            <form onSubmit={handleSendRfq} className="space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                <div className="font-medium text-slate-900">{rfqTarget.product_name}</div>
-                <div className="text-slate-600 mt-0.5">
-                  Ref: {rfqTarget.request_number} · Required: {rfqTarget.requested_qty} {rfqTarget.unit}
-                </div>
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Target Supplier</label>
-                <select
-                  value={rfqSupplierId}
-                  onChange={(e) => setRfqSupplierId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
-                >
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={String(s.id)}>
-                      {s.company_name} ({s.email})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Requested Delivery Date</label>
-                <input
-                  type="date"
-                  required
-                  value={rfqDeliveryDate}
-                  onChange={(e) => setRfqDeliveryDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setRfqTarget(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
-                  Generate & Send RFQ
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {/* Record Quotation Modal */}
       {quoteTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">Record Supplier Quotation</h3>
-              <button onClick={() => setQuoteTarget(null)} className="p-1 text-slate-500 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
+        <Modal title="Record Supplier Quotation" onClose={() => setQuoteTarget(null)}>
+          <form onSubmit={handleRecordQuotation} className="space-y-3 text-xs">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div className="font-medium text-slate-900">{quoteTarget.product_name}</div>
+              <div className="text-slate-600">PR: {quoteTarget.request_number}</div>
             </div>
-            <form onSubmit={handleRecordQuotation} className="space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                <div className="font-medium text-slate-900">{quoteTarget.product_name}</div>
-                <div className="text-slate-600">PR: {quoteTarget.request_number}</div>
-              </div>
+            <div>
+              <label htmlFor="quote-supplier" className="block font-medium text-slate-700 mb-1">Supplier</label>
+              <select
+                id="quote-supplier"
+                value={quoteSupplierId}
+                onChange={(e) => setQuoteSupplierId(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+              >
+                {suppliers.map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.company_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Supplier</label>
-                <select
-                  value={quoteSupplierId}
-                  onChange={(e) => setQuoteSupplierId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
-                >
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={String(s.id)}>
-                      {s.company_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Quoted Qty ({quoteTarget.unit})</label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="any"
-                    required
-                    value={quoteQty}
-                    onChange={(e) => setQuoteQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Unit Price ($)</label>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    placeholder="e.g. 1.78"
-                    value={quoteUnitPrice}
-                    onChange={(e) => setQuoteUnitPrice(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Tax Rate (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    required
-                    value={quoteTaxRate}
-                    onChange={(e) => setQuoteTaxRate(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Delivery Lead (Days)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={quoteLeadDays}
-                    onChange={(e) => setQuoteLeadDays(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Quotation Notes</label>
+                <label htmlFor="quote-qty" className="block font-medium text-slate-700 mb-1">Quoted Qty ({quoteTarget.unit})</label>
                 <input
-                  value={quoteNotes}
-                  onChange={(e) => setQuoteNotes(e.target.value)}
-                  placeholder="Payment terms, freight included, validity"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                  id="quote-qty"
+                  type="number"
+                  min="1"
+                  step="any"
+                  required
+                  value={quoteQty}
+                  onChange={(e) => setQuoteQty(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setQuoteTarget(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
-                  Save Quotation
-                </button>
+              <div>
+                <label htmlFor="quote-unit-price" className="block font-medium text-slate-700 mb-1">Unit Price ($)</label>
+                <input
+                  id="quote-unit-price"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  placeholder="e.g. 1.78"
+                  value={quoteUnitPrice}
+                  onChange={(e) => setQuoteUnitPrice(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                />
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="quote-tax" className="block font-medium text-slate-700 mb-1">Tax Rate (%)</label>
+                <input
+                  id="quote-tax"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  required
+                  value={quoteTaxRate}
+                  onChange={(e) => setQuoteTaxRate(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                />
+              </div>
+              <div>
+                <label htmlFor="quote-lead" className="block font-medium text-slate-700 mb-1">Delivery Lead (Days)</label>
+                <input
+                  id="quote-lead"
+                  type="number"
+                  min="1"
+                  required
+                  value={quoteLeadDays}
+                  onChange={(e) => setQuoteLeadDays(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="quote-notes" className="block font-medium text-slate-700 mb-1">Quotation Notes</label>
+              <input
+                id="quote-notes"
+                value={quoteNotes}
+                onChange={(e) => setQuoteNotes(e.target.value)}
+                placeholder="Payment terms, freight included, validity"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setQuoteTarget(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
+                Save Quotation
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Submit Proposal Modal */}
       {proposalTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-lg p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">Prepare Purchase Proposal for Manager</h3>
-              <button onClick={() => setProposalTarget(null)} className="p-1 text-slate-500 cursor-pointer">
-                <X className="w-4 h-4" />
+        <Modal
+          title="Prepare Purchase Proposal for Manager"
+          onClose={() => setProposalTarget(null)}
+          maxWidthClass="max-w-lg"
+        >
+          <form onSubmit={handleSubmitProposal} className="space-y-3 text-xs">
+            <fieldset className="space-y-2">
+              <legend className="font-medium text-slate-700">Select Recommended Supplier Quotation</legend>
+              {(quotesByPrId.get(proposalTarget.id) ?? []).map((q) => (
+                <label
+                  key={q.id}
+                  htmlFor={`proposal-quote-${q.id}`}
+                  className={`flex items-center justify-between p-3 rounded-md border cursor-pointer ${
+                    selectedQuoteId === q.id ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={`proposal-quote-${q.id}`}
+                      type="radio"
+                      name="selectedQuote"
+                      checked={selectedQuoteId === q.id}
+                      onChange={() => setSelectedQuoteId(q.id)}
+                    />
+                    <div>
+                      <div className="font-semibold text-slate-900">{q.supplier_name}</div>
+                      <div className="text-slate-600">
+                        {q.quotation_number} · Lead {q.delivery_lead_days}d · ${q.unit_price.toFixed(2)}/{proposalTarget.unit}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="font-mono font-semibold text-slate-900">${q.total_price.toFixed(2)}</div>
+                </label>
+              ))}
+            </fieldset>
+            <div>
+              <label htmlFor="proposal-justification" className="block font-medium text-slate-700 mb-1">
+                Business Justification for Purchase Manager
+              </label>
+              <textarea
+                id="proposal-justification"
+                rows={3}
+                required
+                value={proposalJustification}
+                onChange={(e) => setProposalJustification(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setProposalTarget(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
+                Submit for Mandatory Approval
               </button>
             </div>
-            <form onSubmit={handleSubmitProposal} className="space-y-3 text-xs">
-              <div className="space-y-2">
-                <div className="font-medium text-slate-700">Select Recommended Supplier Quotation</div>
-                {quotations
-                  .filter((q) => q.purchase_request_id === proposalTarget.id)
-                  .map((q) => (
-                    <label
-                      key={q.id}
-                      className={`flex items-center justify-between p-3 rounded-md border cursor-pointer ${
-                        selectedQuoteId === q.id ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="selectedQuote"
-                          checked={selectedQuoteId === q.id}
-                          onChange={() => setSelectedQuoteId(q.id)}
-                        />
-                        <div>
-                          <div className="font-semibold text-slate-900">{q.supplier_name}</div>
-                          <div className="text-slate-500">
-                            {q.quotation_number} · Lead {q.delivery_lead_days}d · ${q.unit_price.toFixed(2)}/{proposalTarget.unit}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="font-mono font-semibold text-slate-900">${q.total_price.toFixed(2)}</div>
-                    </label>
-                  ))}
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Business Justification for Purchase Manager</label>
-                <textarea
-                  rows={3}
-                  required
-                  value={proposalJustification}
-                  onChange={(e) => setProposalJustification(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setProposalTarget(null)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
-                  Submit for Mandatory Approval
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {/* Manual Purchase Request Modal */}
       {showNewPrModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">Create Manual Purchase Request</h3>
-              <button onClick={() => setShowNewPrModal(false)} className="p-1 text-slate-500 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
+        <Modal title="Create Manual Purchase Request" onClose={() => setShowNewPrModal(false)}>
+          <form onSubmit={handleCreateManualPr} className="space-y-3 text-xs">
+            <div>
+              <label htmlFor="pr-product" className="block font-medium text-slate-700 mb-1">Material</label>
+              <select
+                id="pr-product"
+                value={newPrProductId}
+                onChange={(e) => {
+                  setNewPrProductId(e.target.value);
+                  const p = products.find((item) => String(item.id) === e.target.value);
+                  if (p) setNewPrQty(String(Math.max(10, p.recommended_qty)));
+                }}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name} ({p.current_quantity} {p.unit} on hand)
+                  </option>
+                ))}
+              </select>
             </div>
-            <form onSubmit={handleCreateManualPr} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Material</label>
-                <select
-                  value={newPrProductId}
-                  onChange={(e) => {
-                    setNewPrProductId(e.target.value);
-                    const p = products.find((item) => String(item.id) === e.target.value);
-                    if (p) setNewPrQty(String(Math.max(10, p.recommended_qty)));
-                  }}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
-                >
-                  {products.map((p) => (
-                    <option key={p.id} value={String(p.id)}>
-                      {p.name} ({p.current_quantity} {p.unit} on hand)
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Requested Qty</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={newPrQty}
-                    onChange={(e) => setNewPrQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Priority</label>
-                  <select
-                    value={newPrPriority}
-                    onChange={(e) => setNewPrPriority(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
-                  >
-                    <option value="LOW">Low</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HIGH">High</option>
-                    <option value="CRITICAL">Critical</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Reason / Justification</label>
-                <textarea
-                  rows={2}
+                <label htmlFor="pr-qty" className="block font-medium text-slate-700 mb-1">Requested Qty</label>
+                <input
+                  id="pr-qty"
+                  type="number"
+                  min="1"
                   required
-                  value={newPrReason}
-                  onChange={(e) => setNewPrReason(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                  value={newPrQty}
+                  onChange={(e) => setNewPrQty(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowNewPrModal(false)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
-                  Create Request
-                </button>
+              <div>
+                <label htmlFor="pr-priority" className="block font-medium text-slate-700 mb-1">Priority</label>
+                <select
+                  id="pr-priority"
+                  value={newPrPriority}
+                  onChange={(e) => setNewPrPriority(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
+                >
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="CRITICAL">Critical</option>
+                </select>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div>
+              <label htmlFor="pr-reason" className="block font-medium text-slate-700 mb-1">Reason / Justification</label>
+              <textarea
+                id="pr-reason"
+                rows={2}
+                required
+                value={newPrReason}
+                onChange={(e) => setNewPrReason(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowNewPrModal(false)} className="px-4 py-2 border border-slate-300 rounded-md cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 bg-slate-900 text-white rounded-md font-medium cursor-pointer">
+                Create Request
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

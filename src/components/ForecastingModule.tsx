@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CartesianGrid,
   ComposedChart,
@@ -53,26 +53,27 @@ export function ForecastingModule() {
     void loadForecast();
   }, [selectedId]);
 
-  const combinedSeries = forecast
-    ? [
-        ...forecast.historicalSeries.map((h) => ({
-          date: h.date,
-          actual: h.actual,
-          movingAverage: h.movingAverage7d,
-          trend: h.regressionTrend,
-          predicted: null as number | null,
-          upper: null as number | null,
-        })),
-        ...forecast.forecastSeries.map((f) => ({
-          date: f.date,
-          actual: null as number | null,
-          movingAverage: null as number | null,
-          trend: null as number | null,
-          predicted: f.predicted,
-          upper: f.upperBound,
-        })),
-      ]
-    : [];
+  const combinedSeries = useMemo(() => {
+    if (!forecast) return [];
+    return [
+      ...forecast.historicalSeries.map((h) => ({
+        date: h.date,
+        actual: h.actual,
+        movingAverage: h.movingAverage7d,
+        trend: h.regressionTrend,
+        predicted: null as number | null,
+        upper: null as number | null,
+      })),
+      ...forecast.forecastSeries.map((f) => ({
+        date: f.date,
+        actual: null as number | null,
+        movingAverage: null as number | null,
+        trend: null as number | null,
+        predicted: f.predicted,
+        upper: f.upperBound,
+      })),
+    ];
+  }, [forecast]);
 
   return (
     <div className="space-y-6">
@@ -110,7 +111,7 @@ export function ForecastingModule() {
       )}
 
       {loading || !forecast ? (
-        <div className="h-96 bg-white border border-slate-200 rounded-md animate-pulse" />
+        <div role="status" aria-label="Calculating demand forecast" className="h-96 bg-white border border-slate-200 rounded-md animate-pulse" />
       ) : forecast.status === 'INSUFFICIENT_DATA' ? (
         <div className="p-6 bg-white border border-amber-200 rounded-md space-y-3">
           <div className="flex items-center gap-2 text-amber-800 font-semibold text-sm">
