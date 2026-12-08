@@ -18,8 +18,10 @@ import {
 import { apiRequest, setAuthToken } from './lib/api';
 import type { NotificationItem, User } from './types';
 import { AuthView } from './components/AuthView';
-import { DashboardModule } from './components/DashboardModule';
 
+const DashboardModule = lazy(() =>
+  import('./components/DashboardModule').then((m) => ({ default: m.DashboardModule }))
+);
 const InventoryModule = lazy(() =>
   import('./components/InventoryModule').then((m) => ({ default: m.InventoryModule }))
 );
